@@ -1,0 +1,25 @@
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "scouts-health-monitor-2025",
+          "appId": "1:175447797769:android:9af768d9ed36e81e8e88d8",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "scouts-health-monitor-2025",
+          "configurations": {
+            "android": "1:175447797769:android:9af768d9ed36e81e8e88d8"
+          }
+        }
+      }
+    }
+  },
+  "firestore": {
+    "indexes": "firestore.indexes.json",
+    "rules": "firestore.rules"
+  }
+}

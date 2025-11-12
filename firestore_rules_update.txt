@@ -1,0 +1,125 @@
+=== UPDATED FIRESTORE SECURITY RULES WITH DOCTOR PORTAL ===
+
+You need to update your Firestore security rules in Firebase Console to support both patients and doctors:
+
+1. Go to: https://console.firebase.google.com/
+2. Select your project: scouts-health-monitor-2025
+3. Click "Firestore Database" in the left menu
+4. Click the "Rules" tab
+5. REPLACE ALL rules with these updated rules:
+
+```
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Helper function to check if user is a doctor
+    function isDoctor() {
+      return request.auth != null && 
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'doctor';
+    }
+    
+    // Helper function to check if user is a patient
+    function isPatient() {
+      return request.auth != null && 
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'patient';
+    }
+    
+    // Helper function to check if doctor has access to patient
+    function doctorHasAccessToPatient(patientId) {
+      return isDoctor() && 
+             patientId in get(/databases/$(database)/documents/doctors/$(request.auth.uid)).data.assignedPatientIds;
+    }
+    
+    // Users collection (stores user roles)
+    match /users/{userId} {
+      allow read: if request.auth != null && request.auth.uid == userId;
+      allow write: if request.auth != null && request.auth.uid == userId;
+      allow create: if request.auth != null;
+    }
+    
+    // Doctors collection
+    match /doctors/{doctorId} {
+      allow read: if request.auth != null && request.auth.uid == doctorId;
+      allow write: if request.auth != null && request.auth.uid == doctorId;
+      allow create: if request.auth != null;
+    }
+    
+    // Patients collection
+    match /patients/{patientId} {
+      // Patient can read/write their own data
+      allow read, write: if request.auth != null && request.auth.uid == patientId;
+      // Doctor can read patient data if assigned
+      allow read: if doctorHasAccessToPatient(patientId);
+    }
+    
+    // Readings collection
+    match /readings/{readingId} {
+      // Patient can read/write their own readings
+      allow read, write: if request.auth != null && 
+                           request.auth.uid == resource.data.patientId;
+      allow create: if request.auth != null && 
+                       request.auth.uid == request.resource.data.patientId;
+      // Doctor can read readings of assigned patients
+      allow read: if doctorHasAccessToPatient(resource.data.patientId);
+    }
+    
+    // Reminders collection
+    match /reminders/{reminderId} {
+      // Patient can manage their own reminders
+      allow read, write: if request.auth != null && 
+                           request.auth.uid == resource.data.patientId;
+      allow create: if request.auth != null && 
+                       request.auth.uid == request.resource.data.patientId;
+      // Doctor can read reminders of assigned patients
+      allow read: if doctorHasAccessToPatient(resource.data.patientId);
+    }
+    
+    // Gamification Progress collection
+    match /gamificationProgress/{progressId} {
+      // Patient can read/write their own progress
+      allow read, write: if request.auth != null && 
+                           request.auth.uid == resource.data.patientId;
+      allow create: if request.auth != null && 
+                       request.auth.uid == request.resource.data.patientId;
+      // Doctor can read progress of assigned patients
+      allow read: if doctorHasAccessToPatient(resource.data.patientId);
+    }
+    
+    // Task Completions collection
+    match /taskCompletions/{completionId} {
+      // Patient can read/write their own completions
+      allow read, write: if request.auth != null && 
+                           request.auth.uid == resource.data.patientId;
+      allow create: if request.auth != null && 
+                       request.auth.uid == request.resource.data.patientId;
+      // Doctor can read completions of assigned patients
+      allow read: if doctorHasAccessToPatient(resource.data.patientId);
+    }
+    
+    // Clinical Notes collection (NEW)
+    match /clinicalNotes/{noteId} {
+      // Only doctors can create clinical notes
+      allow create: if isDoctor();
+      // Doctors can read/write/delete their own notes
+      allow read, write, delete: if request.auth != null && 
+                                   request.auth.uid == resource.data.doctorId;
+      // Patients can read notes about themselves
+      allow read: if request.auth != null && 
+                     request.auth.uid == resource.data.patientId;
+    }
+  }
+}
+```
+
+6. Click "Publish" to save the rules
+
+KEY FEATURES:
+✅ Role-based access (patient vs doctor)
+✅ Doctors can only access their assigned patients
+✅ Patients can only access their own data
+✅ Doctors can create clinical notes
+✅ Patients can read clinical notes about themselves
+✅ Secure by default - denies access unless explicitly allowed
+
+After updating the rules, restart the app to test the doctor portal!

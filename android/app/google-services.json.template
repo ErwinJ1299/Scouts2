@@ -1,0 +1,28 @@
+// Place your google-services.json file here after downloading from Firebase Console
+//
+// Steps:
+// 1. Go to Firebase Console > Project Settings
+// 2. Select your Android app
+// 3. Download google-services.json
+// 4. Place it in this directory (android/app/)
+//
+// IMPORTANT: Do NOT commit google-services.json to version control
+// Add it to .gitignore
+
+{
+  "project_info": {
+    "project_number": "YOUR_PROJECT_NUMBER",
+    "project_id": "YOUR_PROJECT_ID",
+    "storage_bucket": "YOUR_PROJECT_ID.appspot.com"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "YOUR_MOBILE_SDK_APP_ID",
+        "android_client_info": {
+          "package_name": "com.example.remote_patient_monitoring"
+        }
+      }
+    }
+  ]
+}

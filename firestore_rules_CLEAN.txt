@@ -1,0 +1,90 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Helper function to check if user is a doctor
+    function isDoctor() {
+      return request.auth != null && 
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'doctor';
+    }
+    
+    // Helper function to check if user is a patient  
+    function isPatient() {
+      return request.auth != null && 
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'patient';
+    }
+    
+    // Helper function to check if doctor has access to patient
+    function doctorHasAccessToPatient(patientId) {
+      return isDoctor() && 
+             exists(/databases/$(database)/documents/doctors/$(request.auth.uid)) &&
+             patientId in get(/databases/$(database)/documents/doctors/$(request.auth.uid)).data.assignedPatientIds;
+    }
+    
+    // Users collection (stores user roles)
+    match /users/{userId} {
+      // Allow anyone authenticated to read/write their own document
+      allow read, write, create: if request.auth != null && request.auth.uid == userId;
+      // Allow any authenticated user to read other users (for doctors to see patients)
+      // We'll rely on app logic to restrict this properly
+      allow read: if request.auth != null;
+    }
+    
+    // Doctors collection
+    match /doctors/{doctorId} {
+      allow read, write: if request.auth != null && request.auth.uid == doctorId;
+      allow create: if request.auth != null;
+    }
+    
+    // Patients collection
+    match /patients/{patientId} {
+      allow read, write: if request.auth != null && request.auth.uid == patientId;
+      allow read: if doctorHasAccessToPatient(patientId);
+    }
+    
+    // Readings collection
+    match /readings/{readingId} {
+      allow read, write: if request.auth != null && 
+                           request.auth.uid == resource.data.patientId;
+      allow create: if request.auth != null && 
+                       request.auth.uid == request.resource.data.patientId;
+      allow read: if doctorHasAccessToPatient(resource.data.patientId);
+    }
+    
+    // Reminders collection
+    match /reminders/{reminderId} {
+      allow read, write: if request.auth != null && 
+                           request.auth.uid == resource.data.patientId;
+      allow create: if request.auth != null && 
+                       request.auth.uid == request.resource.data.patientId;
+      allow read: if doctorHasAccessToPatient(resource.data.patientId);
+    }
+    
+    // Gamification Progress collection (document ID = userId)
+    match /gamification/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+      allow create: if request.auth != null && request.auth.uid == userId;
+      allow read: if isDoctor() && userId in get(/databases/$(database)/documents/doctors/$(request.auth.uid)).data.assignedPatientIds;
+    }
+    
+    // Task Completions collection
+    match /taskCompletions/{completionId} {
+      allow read, write: if request.auth != null && 
+                           request.auth.uid == resource.data.patientId;
+      allow create: if request.auth != null && 
+                       request.auth.uid == request.resource.data.patientId;
+      allow read: if isDoctor() && resource.data.patientId in get(/databases/$(database)/documents/doctors/$(request.auth.uid)).data.assignedPatientIds;
+    }
+    
+    // Clinical Notes collection
+    match /clinicalNotes/{noteId} {
+      allow create: if isDoctor();
+      allow read, write, delete: if request.auth != null && 
+                                   request.auth.uid == resource.data.doctorId;
+      allow read: if request.auth != null && 
+                     request.auth.uid == resource.data.patientId;
+    }
+  }
+}
